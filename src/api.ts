@@ -1,15 +1,29 @@
-// ทุกฟังก์ชันที่คุยกับ API อยู่ไฟล์นี้ที่เดียว component ไม่เรียก fetch เอง
-// อย่าลืม export หน้าฟังก์ชัน
-//
-// CP1
-//   - getItems(): Promise<Equipment[]>   GET /api/items
-//     ตรวจ res.ok ถ้าไม่ใช่ให้ throw new Error(`โหลดไม่สำเร็จ (${res.status})`)
-//
-// CP3 (ถ้า res.ok เป็น false ให้ throw ข้อความจาก server คือ body.message)
-//   - addRequest(name)              POST   /api/items             ส่ง { name }
-//   - borrowRequest(id, userId)     POST   /api/items/:id/borrow  ส่ง { userId }
-//   - returnRequest(id)             POST   /api/items/:id/return
-//   - removeRequest(id)             DELETE /api/items/:id
-//   ทำสำเร็จแล้ว server ตอบ 204 ไม่มีเนื้อหา (ยกเว้นเพิ่ม) จึงไม่ต้อง res.json()
+// api.ts: ฟังก์ชันคุยกับ server
 
-export {};
+// CP1: ดึงรายการอุปกรณ์
+export async function getItems() {
+  const res = await fetch("/api/items");
+  if (!res.ok) throw new Error(`โหลดไม่สำเร็จ (${res.status})`);
+  return res.json();
+}
+
+// CP3: ฟังก์ชันกลางสำหรับคำขอที่แก้ข้อมูล
+async function send(url: string, method: string, data?: object) {
+  const res = await fetch(url, {
+    method,
+    headers: data ? { "Content-Type": "application/json" } : undefined,
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  if (!res.ok) {
+    // ใช้ข้อความจาก server ถ้ามี
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `ทำรายการไม่สำเร็จ (${res.status})`);
+  }
+}
+
+export const addRequest = (name: string) => send("/api/items", "POST", { name });
+export const borrowRequest = (id: number) =>
+  send(`/api/items/${id}/borrow`, "POST", { userId: "ก้อง" });
+export const returnRequest = (id: number) =>
+  send(`/api/items/${id}/return`, "POST");
+export const removeRequest = (id: number) => send(`/api/items/${id}`, "DELETE");
